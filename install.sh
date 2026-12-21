@@ -16,6 +16,7 @@ if [ ! -x "$UVX" ]; then
   tar -xzf "$T/uv.tgz" -C "$T"; install -d -o "$U" -g "$U" "$H/.local/bin"
   install -o "$U" -g "$U" -m 755 "$T"/uv-x86_64-unknown-linux-gnu/uv "$T"/uv-x86_64-unknown-linux-gnu/uvx "$H/.local/bin/"; rm -rf "$T"
 fi
+chown -R "$U:$U" "$H/.local"   # earlier versions created ~/.local as root
 sudo -u "$U" "$UVX" --version
 
 echo "== 2/6 bridge files"
@@ -84,7 +85,7 @@ for s in tse tsetmc codal; do echo "$s: $URL/$T/$s"; done
 SH
 chmod 755 /usr/local/bin/tse-urls
 systemctl daemon-reload
-systemctl enable --now tse-mcp.service
+systemctl enable tse-mcp.service
 systemctl restart tse-mcp.service
 sleep 2
 systemctl enable --now tse-tunnel.service
@@ -92,7 +93,7 @@ systemctl enable --now tse-tunnel.service
 echo "== 6/6 self-test through the bridge"
 for s in tse tsetmc codal; do
   R=$(curl -s -m 120 -X POST -H 'Content-Type: application/json' "http://127.0.0.1:8787/$TOKEN/$s" \
-      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 -c "import sys,json; r=json.load(sys.stdin); print(len(r['result']['tools']),'tools') if 'result' in r else print('ERROR', r.get('error'))" 2>&1 || true)
+      -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | python3 -c "import sys,json; r=json.load(sys.stdin); print(len(r['result']['tools']),'tools') if 'result' in r else print('ERROR', r.get('error'))" 2>/dev/null || echo "no valid answer; see: sudo journalctl -u tse-mcp -n 30")
   echo "   $s: $R"
 done
 echo "   live data test (tse_indicators فولاد):"

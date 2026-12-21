@@ -35,6 +35,7 @@ class Child:
         self.pending = {}
         self.ids = itertools.count(1)
         self.init_result = None
+        self.tail = []
 
     def _reader(self, proc):
         for raw in proc.stdout:
@@ -54,6 +55,7 @@ class Child:
             line = raw.decode("utf-8", "replace").rstrip()
             if line:
                 log(self.name, "stderr:", line[:300])
+                self.tail = (self.tail + [line[:300]])[-5:]
 
     def _send(self, msg):
         data = (json.dumps(msg, ensure_ascii=False) + "\n").encode("utf-8")
@@ -67,8 +69,13 @@ class Child:
         self.pending[iid] = slot
         try:
             self._send({"jsonrpc": "2.0", "id": iid, "method": method, "params": params})
-            if not slot["ev"].wait(TIMEOUT):
-                raise TimeoutError(f"{self.name}: no answer to {method} in {TIMEOUT}s")
+            waited = 0
+            while not slot["ev"].wait(1):
+                waited += 1
+                if self.proc.poll() is not None:
+                    raise RuntimeError(f"{self.name} exited (code {self.proc.returncode}): " + " | ".join(self.tail[-3:]))
+                if waited >= TIMEOUT:
+                    raise TimeoutError(f"{self.name}: no answer to {method} in {TIMEOUT}s")
             return slot["msg"]
         finally:
             self.pending.pop(iid, None)
