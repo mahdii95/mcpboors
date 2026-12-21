@@ -127,6 +127,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
+    def _log_req(self, code):
+        path = self.path.replace(TOKEN, "<token>")
+        ua = (self.headers.get("User-Agent") or "")[:60]
+        auth = "auth-header" if self.headers.get("Authorization") else ""
+        log("REQ", self.command, path, "->", code, "|", ua, auth)
+
     def _child(self):
         parts = self.path.split("?")[0].strip("/").split("/")
         if len(parts) != 2 or parts[0] != TOKEN or parts[1] not in CHILDREN:
@@ -134,6 +140,7 @@ class Handler(BaseHTTPRequestHandler):
         return CHILDREN[parts[1]]
 
     def _reply(self, code, body=None, extra=None):
+        self._log_req(code)
         data = b"" if body is None else json.dumps(body, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         if body is not None:
@@ -148,6 +155,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         # No server-to-client stream; the spec allows 405 here.
         self._reply(405 if self._child() else 404)
+
+    def do_HEAD(self):
+        self._reply(405 if self._child() else 404)
+
+    def do_OPTIONS(self):
+        self._reply(204 if self._child() else 404, None, {"Allow": "POST, GET, DELETE, OPTIONS"})
 
     def do_DELETE(self):
         self._reply(200 if self._child() else 404)
