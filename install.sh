@@ -69,7 +69,7 @@ Description=Cloudflare quick tunnel to the TSE MCP bridge
 After=network-online.target tse-mcp.service
 Wants=network-online.target
 [Service]
-ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --url http://127.0.0.1:8787
+ExecStart=/usr/bin/cloudflared tunnel --no-autoupdate --protocol http2 --edge-ip-version 4 --url http://127.0.0.1:8787
 Restart=always
 RestartSec=10
 [Install]
@@ -88,7 +88,7 @@ systemctl daemon-reload
 systemctl enable tse-mcp.service
 systemctl restart tse-mcp.service
 sleep 2
-systemctl enable --now tse-tunnel.service
+systemctl enable tse-tunnel.service && systemctl restart tse-tunnel.service
 
 echo "== 6/6 self-test through the bridge"
 for s in tse tsetmc codal; do
